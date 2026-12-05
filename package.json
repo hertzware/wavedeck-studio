@@ -5,6 +5,10 @@
   "type": "module",
   "description": "Zero-dependency, 100% WaveDrom-compatible timing waveform and CSR BitField diagramming studio.",
   "license": "MIT",
+  "bin": {
+    "wavedeck": "./bin/wavedeck.mjs",
+    "wavedeck-mcp": "./mcp/server.mjs"
+  },
   "scripts": {
     "test": "node tests/run-cli.mjs"
   }

@@ -30,6 +30,61 @@ python3 -m http.server 8088
 
 Then open `http://localhost:8088/`.
 
+## CLI, MCP Server & Agent Skill
+
+WaveDeck ships with a zero-dependency Node.js CLI, a standard `stdio` MCP server, and an Agent Skill (`SKILL.md`) that work across **Antigravity**, **Claude Code**, **Codex**, and **Cursor**.
+
+### 1. CLI (Node 20+)
+
+```bash
+# List or print built-in templates
+node bin/wavedeck.mjs templates
+node bin/wavedeck.mjs templates axi4-b2b-read > axi4.json5
+
+# Validate syntax, bus data counts, edges, and CSR bit widths
+node bin/wavedeck.mjs validate axi4.json5
+
+# Render WaveJSON or CSR BitField JSON5 to a standalone SVG
+node bin/wavedeck.mjs render axi4.json5 -o axi4.svg --theme studio-light
+
+# Generate a live https://wavedeck.hertzware.dev/#wd=... link
+node bin/wavedeck.mjs link axi4.json5
+
+# Export strict standard WaveDrom JSON (strips optional studio fields)
+node bin/wavedeck.mjs strict axi4.json5 -o strict.json
+```
+
+### 2. MCP Server (`stdio` JSON-RPC)
+
+Add `mcp/server.mjs` to your MCP client configuration (Antigravity, Claude Code, Codex, or Cursor):
+
+```json
+{
+  "mcpServers": {
+    "wavedeck": {
+      "command": "node",
+      "args": ["/path/to/wavedeck-studio/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Exposed MCP tools:
+- `render_diagram` — render JSON5 to a standalone `.svg` file and return a live `share_url`
+- `validate_diagram` — validate JSON5 syntax and check for bus/edge/CSR warnings
+- `list_templates` / `get_template` — list or fetch any of the 13 built-in templates
+- `to_strict_wavedrom` — strip optional `studio` fields to strict WaveDrom JSON
+
+### 3. Agent Skill (`SKILL.md`)
+
+Install across Antigravity, Claude Code, Codex, and Cursor using [skills.sh](https://skills.sh):
+
+```bash
+npx skills add hertzware/wavedeck-studio
+```
+
+Or copy `skills/wavedeck/SKILL.md` into your agent's skills folder (`~/.gemini/antigravity/skills/wavedeck/`, `~/.claude/skills/wavedeck/`, or `~/.codex/skills/wavedeck/`).
+
 ## Optional `studio` Fields
 
 Everything under `studio` (plus `dir`, `fills`, `markers`, and `accent` on individual signals) is optional and removed on strict export:
@@ -73,11 +128,19 @@ Everything under `studio` (plus `dir`, `fills`, `markers`, and `accent` on indiv
 ├── index.html                 # Page layout and modals
 ├── styles.css                 # Light, dark, and canvas styles
 ├── favicon.svg                # App icon
+├── bin/
+│   └── wavedeck.mjs           # Zero-dependency CLI (render, validate, strict, link, templates)
+├── mcp/
+│   └── server.mjs             # Standard stdio MCP server for AI agents
+├── skills/
+│   └── wavedeck/
+│       └── SKILL.md           # Cross-agent skill (Antigravity, Claude Code, Codex, Cursor)
 ├── src/
 │   ├── app.js                 # App entry point and state wiring
 │   ├── parser/
 │   │   ├── json5.js           # JSON5 parser and strict WaveDrom serializer
-│   │   └── patcher.js         # In-place JSON5 string patcher and SVG export cleanup
+│   │   ├── patcher.js         # In-place JSON5 string patcher and SVG export cleanup
+│   │   └── validate.js        # Shared validator, renderer & share-URL builder
 │   ├── engine/
 │   │   ├── themes.js          # Light, Dark, and Classic palettes
 │   │   ├── waveEngine.js      # WaveJSON to SVG renderer

@@ -5,6 +5,7 @@
 
 import { parseJSON5, JSON5SyntaxError, toStrictWaveDromJSON } from '../src/parser/json5.js';
 import { patchJSON5String, stripEditorMetadata } from '../src/parser/patcher.js';
+import { validateDiagram, renderDiagramFromJSON5, buildShareUrl } from '../src/parser/validate.js';
 import { renderWaveSVG, wrapText, layoutInfoCards } from '../src/engine/waveEngine.js';
 import { renderBitFieldSVG } from '../src/engine/csrEngine.js';
 import { TEMPLATES } from '../src/data/templates.js';
@@ -593,6 +594,57 @@ export function runCompatibilityTests() {
           assert(tpl, `Missing template ${id}`);
           validateSvgXml(renderBitFieldSVG(parseJSON5(tpl.source)).svg);
         }
+      },
+    },
+
+    // =========================================================================
+    // 7. CLI & MCP SHARED VALIDATOR / RENDERER
+    // =========================================================================
+    {
+      category: 'CLI & MCP Engine',
+      name: 'validateDiagram catches syntax errors and missing signal/reg root keys',
+      fn: () => {
+        const badSyn = validateDiagram('{ signal: [ }');
+        assert(!badSyn.valid && badSyn.errors.length === 1, 'Expected syntax error');
+        const emptyObj = validateDiagram('{}');
+        assert(!emptyObj.valid && emptyObj.errors[0].message.includes('signal'), 'Expected missing signal/reg error');
+      },
+    },
+    {
+      category: 'CLI & MCP Engine',
+      name: 'validateDiagram warns on bus data length mismatch, dangling edges & CSR bit sum',
+      fn: () => {
+        const w = validateDiagram(`{
+          signal: [{ name: 'BUS', wave: '333', data: ['A'], node: '.a.' }],
+          edge: ['a~>z Missing'],
+        }`);
+        assert(w.valid && w.warnings.length >= 2, `Expected >=2 warnings, got ${w.warnings.length}`);
+        const c = validateDiagram(`{ reg: [{ bits: 8, name: 'A' }], config: { bits: 16 } }`);
+        assert(c.valid && c.warnings.length === 1, 'Expected CSR bit-sum warning');
+      },
+    },
+    {
+      category: 'CLI & MCP Engine',
+      name: 'renderDiagramFromJSON5 strips editor metadata and builds valid share URLs',
+      fn: () => {
+        const res = renderDiagramFromJSON5(TEMPLATES[0].source, { theme: 'studio-light' });
+        validateSvgXml(res.svg);
+        assert(!res.svg.includes('data-edit-kind') && !res.svg.includes('wd-editable'), 'Editor metadata leaked into CLI/MCP SVG');
+        assert(res.shareUrl.startsWith('https://wavedeck.hertzware.dev/#wd='), 'Invalid shareUrl');
+        const hash = res.shareUrl.slice(res.shareUrl.indexOf('#wd='));
+        const decoded = decodeShareHash(hash);
+        assert(decoded === TEMPLATES[0].source, 'Share URL round-trip mismatch');
+      },
+    },
+    {
+      category: 'CLI & MCP Engine',
+      name: 'renderDiagramFromJSON5 renders CSR BitFields cleanly with strict option',
+      fn: () => {
+        const csrSrc = TEMPLATES.find((t) => t.id === 'csr-ctrl-32').source;
+        const res = renderDiagramFromJSON5(csrSrc, { theme: 'studio-dark', strict: true });
+        validateSvgXml(res.svg);
+        assert(res.mode === 'csr' && res.totalBits === 32, 'Expected 32-bit CSR mode');
+        assert(!res.svg.includes('DMA_CTRL'), 'Strict render should strip studio.title');
       },
     },
   ];
