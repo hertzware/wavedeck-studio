@@ -1,0 +1,11 @@
+{
+  "name": "wavedeck-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency, 100% WaveDrom-compatible timing waveform and CSR BitField diagramming studio.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/run-cli.mjs"
+  }
+}

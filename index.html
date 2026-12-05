@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WaveDeck Studio — Waveform &amp; CSR Diagramming</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Clean 4-item Figma/Linear Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="26" height="26" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="navWdBg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1E293B"/>
+                  <stop offset="100%" stop-color="#090D16"/>
+                </linearGradient>
+                <linearGradient id="navWdBus" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#38BDF8"/>
+                  <stop offset="100%" stop-color="#2DD4BF"/>
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#navWdBg)"/>
+              <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.2"/>
+              <path d="M 12 24 L 18 17 L 37 17 L 43 24 L 37 31 L 18 31 Z" fill="#FFFFFF"/>
+              <path d="M 21 40 L 27 33 L 46 33 L 52 40 L 46 47 L 27 47 Z" fill="url(#navWdBus)"/>
+            </svg>
+          </span>
+          <span>WaveDeck Studio</span>
+        </div>
+        <span class="crumb-sep">/</span>
+        <button id="templatesBtn" class="templates-trigger" type="button" title="Browse visual template gallery">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>Templates</span>
+        </button>
+        <span id="modePill" class="mode-pill">WaveJSON</span>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Segmented Theme Control -->
+        <div class="segmented" role="group" aria-label="Diagram skin">
+          <button type="button" class="seg-btn active" data-theme="studio-light">Light</button>
+          <button type="button" class="seg-btn" data-theme="studio-dark">Dark</button>
+          <button type="button" class="seg-btn" data-theme="classic">Classic</button>
+        </div>
+
+        <button id="dfToggleBtn" class="btn" type="button" title="Enter Focus Mode (Ctrl/Cmd + \)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span>Focus</span>
+        </button>
+
+        <!-- Unified Export Popover Trigger -->
+        <div class="popover-wrap">
+          <button id="exportBtn" class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="exportMenu" class="popover-menu" role="menu">
+            <button id="downloadSvgBtn" class="menu-item" role="menuitem" type="button">
+              <span>Download SVG</span>
+              <span class="menu-hint">⌘E</span>
+            </button>
+            <button id="downloadPngBtn" class="menu-item" role="menuitem" type="button">
+              <span>Download 2× PNG</span>
+              <span class="menu-hint">Retina</span>
+            </button>
+            <button id="copySvgBtn" class="menu-item" role="menuitem" type="button">
+              <span>Copy SVG Markup</span>
+              <span class="menu-hint">XML</span>
+            </button>
+            <div class="menu-divider"></div>
+            <button id="copyStrictBtn" class="menu-item" role="menuitem" type="button">
+              <span>Copy Strict WaveDrom</span>
+              <span class="menu-badge">100%</span>
+            </button>
+            <button id="shareBtn" class="menu-item" role="menuitem" type="button">
+              <span>Copy Share Link</span>
+              <span class="menu-hint">#url</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Left Theme-Matched Syntax-Highlighted JSON5 Editor -->
+      <section id="editorPane" class="editor-pane" aria-label="WaveDeck JSON5 Editor">
+        <div class="editor-header">
+          <div class="editor-header-left">
+            <span id="editorFilename" class="editor-filename">wave.json5</span>
+            <span id="parseBadge" class="parse-badge valid"><span class="status-dot"></span>Valid</span>
+          </div>
+          <div class="editor-actions">
+            <button id="formatBtn" class="btn-mini" type="button" title="Pretty-print JSON">Format</button>
+            <button id="stripExtBtn" class="btn-mini" type="button" title="Strip optional studio extensions to strict WaveDrom JSON">Strictify</button>
+          </div>
+        </div>
+
+        <div class="editor-body">
+          <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
+          <div class="code-stack">
+            <pre id="codeHighlight" class="code-highlight" aria-hidden="true"></pre>
+            <textarea id="codeInput" class="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+          </div>
+        </div>
+
+        <div id="errorBanner" class="error-banner" role="alert">
+          <span id="errorText"></span>
+        </div>
+
+        <!-- Quick-Insert Studio Snippet Bar -->
+        <div class="snippet-bar" aria-label="Quick-insert WaveDrom snippets">
+          <span class="snippet-label">Insert</span>
+          <button type="button" class="chip chip-slate" data-snippet="signal">+ Signal</button>
+          <button type="button" class="chip chip-blue" data-snippet="phase">+ Phase</button>
+          <button type="button" class="chip chip-indigo" data-snippet="seam">+ 0-Gap</button>
+          <button type="button" class="chip chip-teal" data-snippet="card">+ Info Card</button>
+          <button type="button" class="chip chip-amber" data-snippet="edge">+ Edge</button>
+          <button type="button" class="chip chip-violet" data-snippet="csrField">+ CSR Field</button>
+        </div>
+      </section>
+
+      <div id="resizer" class="resizer" title="Drag to resize editor"></div>
+
+      <!-- Right Interactive SVG Canvas -->
+      <section class="preview-pane" aria-label="Waveform &amp; CSR Preview">
+        <!-- True Focus Mode Centered Floating Glass Bar (Direction C) -->
+        <div id="focusBar" class="focus-bar" aria-label="Focus mode controls">
+          <button id="dfExitPill" class="focus-exit-btn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>Show Editor</span>
+            <kbd class="kbd">Esc</kbd>
+          </button>
+          <span class="focus-sep"></span>
+          <div class="segmented segmented-sm" role="group" aria-label="Focus mode skin">
+            <button type="button" class="seg-btn active" data-theme="studio-light">Light</button>
+            <button type="button" class="seg-btn" data-theme="studio-dark">Dark</button>
+            <button type="button" class="seg-btn" data-theme="classic">Classic</button>
+          </div>
+          <span class="focus-sep"></span>
+          <button id="focusExportSvgBtn" class="focus-cta" type="button">Download SVG</button>
+          <button id="focusExportPngBtn" class="focus-sub-btn" type="button">2× PNG</button>
+        </div>
+
+        <div id="viewport" class="viewport">
+          <div id="svgStage" class="svg-stage"></div>
+        </div>
+
+        <!-- Bottom-Left Floating Status & Logic-Analyzer Cycle Readout -->
+        <div class="canvas-left-hud">
+          <div id="cycleReadout" class="glass-pill cycle-pill hidden"></div>
+          <div id="idleStatusGroup" class="idle-status-group">
+            <span id="canvasStatus" class="glass-pill status-pill">Ready</span>
+            <button id="runTestsBtn" class="glass-pill test-pill" type="button" title="Run WaveDrom compatibility test suite">
+              <span class="test-dot"></span>
+              <span id="testPillLabel">Spec Tests</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Floating View & Zoom HUD -->
+        <div class="canvas-hud">
+          <div class="popover-wrap">
+            <button id="viewBtn" class="hud-btn hud-view-btn" type="button" title="Canvas display options">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>View</span>
+            </button>
+            <div id="viewMenu" class="popover-menu popover-up" role="menu">
+              <label class="menu-toggle">
+                <input id="optGrid" type="checkbox" checked />
+                <span>Vertical Cycle Grid</span>
+              </label>
+              <label class="menu-toggle">
+                <input id="optTcq" type="checkbox" checked />
+                <span>Sloped t_cq Transitions</span>
+              </label>
+              <label class="menu-toggle">
+                <input id="optArrows" type="checkbox" checked />
+                <span>Clock Edge Arrows</span>
+              </label>
+              <label class="menu-toggle">
+                <input id="optCrosshair" type="checkbox" checked />
+                <span>Hover Cycle Crosshair</span>
+              </label>
+            </div>
+          </div>
+          <span class="hud-sep"></span>
+          <button id="zoomOutBtn" class="hud-btn" type="button" title="Zoom out">−</button>
+          <span id="zoomReadout" class="hud-zoom">100%</span>
+          <button id="zoomInBtn" class="hud-btn" type="button" title="Zoom in">+</button>
+          <button id="zoomFitBtn" class="hud-btn" type="button" title="Fit diagram to viewport">Fit</button>
+          <button id="zoomResetBtn" class="hud-btn" type="button" title="Reset to 100%">1:1</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Templates Visual Carousel Modal -->
+  <div id="templatesModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="templatesModalTitle">
+    <div class="gallery-modal">
+      <div class="gallery-head">
+        <div class="gallery-head-left">
+          <span id="templatesModalTitle" class="gallery-title">Templates</span>
+          <div id="galleryCats" class="gallery-cats" role="tablist"></div>
+        </div>
+        <button id="closeTemplatesModal" class="btn" type="button">Close <kbd class="kbd">Esc</kbd></button>
+      </div>
+      <div class="carousel-wrap">
+        <button id="carouselPrev" class="carousel-nav carousel-prev" type="button" aria-label="Previous templates">‹</button>
+        <div id="carouselTrack" class="carousel-track"></div>
+        <button id="carouselNext" class="carousel-nav carousel-next" type="button" aria-label="Next templates">›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compatibility Test Modal -->
+  <div id="testModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="testModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="testModalTitle">WaveDrom Compatibility Test Suite</span>
+        <button id="closeTestModal" class="btn" type="button">Close</button>
+      </div>
+      <div id="testResults" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
