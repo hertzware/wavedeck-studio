@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { toStrictWaveDromJSON } from '../src/parser/json5.js';
 import { validateDiagram, renderDiagramFromJSON5, buildShareUrl } from '../src/parser/validate.js';
+import { getSchema } from '../src/parser/schema.js';
 import { TEMPLATES } from '../src/data/templates.js';
 
 function readSource(inputArg) {
@@ -57,6 +58,8 @@ function printHelp() {
 Commands:
   render <file|-> [-o out.svg] [options]   Render WaveJSON or CSR BitField JSON5 to SVG
   validate <file|->                        Validate syntax, bus data lengths, edges & CSR widths
+  inspect <file|->                         Print cycle truth table (WaveJSON) or bit map (CSR) + warnings
+  schema [all|wavejson|csr|studio]         Print self-describing JSON schema and syntax reference
   strict <file|-> [-o out.json]            Strip optional studio fields to strict WaveDrom JSON
   link <file|->                            Generate a https://wavedeck.hertzware.dev/#wd=... URL
   templates [id]                           List all built-in templates or print one by id
@@ -103,10 +106,37 @@ function main() {
       return;
     }
 
+    if (cmd === 'schema') {
+      const topic = pos[1] || 'all';
+      console.log(JSON.stringify(getSchema(topic), null, 2));
+      return;
+    }
+
+    if (cmd === 'inspect') {
+      const src = readSource(pos[1]);
+      const res = validateDiagram(src);
+      if (!res.valid) {
+        console.error(res.errors.map((e) => e.message).join('\n'));
+        process.exit(1);
+      }
+      console.log(res.table);
+      if (res.warnings.length > 0) {
+        console.log('\nWarnings:');
+        for (const w of res.warnings) console.log(`  - ${w}`);
+      }
+      return;
+    }
+
     if (cmd === 'validate') {
       const src = readSource(pos[1]);
       const res = validateDiagram(src);
-      console.log(JSON.stringify({ valid: res.valid, mode: res.mode, errors: res.errors, warnings: res.warnings }, null, 2));
+      console.log(
+        JSON.stringify(
+          { valid: res.valid, mode: res.mode, errors: res.errors, warnings: res.warnings, table: res.table },
+          null,
+          2
+        )
+      );
       process.exit(res.valid ? 0 : 1);
     }
 

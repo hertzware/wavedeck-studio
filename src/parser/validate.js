@@ -1,5 +1,6 @@
 /**
- * Semantic validator and share-URL generator for WaveDrom WaveJSON & BitField (reg) documents.
+ * Semantic validator, cycle truth-table / CSR bit-map inspector, and share-URL generator
+ * for WaveDrom WaveJSON & BitField (reg) documents.
  * Shared across the CLI (bin/wavedeck.mjs), MCP server (mcp/server.mjs), and test suite.
  */
 
@@ -35,7 +36,84 @@ export function buildShareUrl(source, baseUrl = LIVE_BASE_URL) {
 }
 
 /**
- * Validate a WaveDrom JSON5 string (syntax + semantic checks + render smoke test).
+ * Build a compact ASCII/Markdown verification table:
+ * - WaveJSON: Cycle-by-cycle truth table (Signal | T0 | T1 | ...)
+ * - CSR BitField: Bit-range table (Bits | Width | Field | Attr)
+ */
+export function formatInspectTable(doc, mode, renderedMeta = null) {
+  if (mode === 'csr') {
+    const reg = Array.isArray(doc?.reg) ? doc.reg : [];
+    const rows = [];
+    let lsb = 0;
+    for (const f of reg) {
+      if (!f || typeof f !== 'object') continue;
+      const width = Math.max(1, Math.floor(Number(f.bits) || 1));
+      const msb = lsb + width - 1;
+      const bitRange = width === 1 ? `[${lsb}]` : `[${msb}:${lsb}]`;
+      const name = f.name ? String(f.name) : 'RSVD';
+      const attr = Array.isArray(f.attr) ? f.attr.join(', ') : f.attr !== undefined ? String(f.attr) : '-';
+      rows.push({ bitRange, width: String(width), name, attr });
+      lsb += width;
+    }
+    rows.reverse(); // MSB-first display matches hardware datasheets
+    const wBits = Math.max(4, ...rows.map((r) => r.bitRange.length));
+    const wName = Math.max(5, ...rows.map((r) => r.name.length));
+    const header = `${'Bits'.padEnd(wBits)} | Width | ${'Field'.padEnd(wName)} | Attr`;
+    const sep = `${'-'.repeat(wBits)}-+-${'-'.repeat(5)}-+-${'-'.repeat(wName)}-+-----`;
+    const body = rows.map(
+      (r) => `${r.bitRange.padEnd(wBits)} | ${r.width.padEnd(5)} | ${r.name.padEnd(wName)} | ${r.attr}`
+    );
+    return [header, sep, ...body].join('\n');
+  }
+
+  // WaveJSON: derive cycle snapshots from renderedMeta (or compute quickly via renderWaveSVG)
+  const meta = renderedMeta || renderWaveSVG(doc).meta;
+  if (!meta || !Array.isArray(meta.cycleSnapshots) || meta.cycleSnapshots.length === 0) {
+    return '(no signals)';
+  }
+  const cycles = meta.cycles;
+  const sigNames = [];
+  const seen = new Set();
+  for (const snap of meta.cycleSnapshots) {
+    for (const entry of snap) {
+      if (!seen.has(entry.name)) {
+        seen.add(entry.name);
+        sigNames.push(entry.name);
+      }
+    }
+  }
+  if (sigNames.length === 0) return '(no named signals)';
+
+  const matrix = sigNames.map((name) => {
+    const vals = [];
+    for (let c = 0; c < cycles; c++) {
+      const found = (meta.cycleSnapshots[c] || []).find((e) => e.name === name);
+      vals.push(found ? String(found.val) : '-');
+    }
+    return { name, vals };
+  });
+
+  const nameW = Math.max(6, ...sigNames.map((n) => n.length));
+  const colWidths = [];
+  for (let c = 0; c < cycles; c++) {
+    let w = `T${c}`.length;
+    for (const row of matrix) w = Math.max(w, row.vals[c].length);
+    colWidths.push(Math.min(14, w));
+  }
+
+  const trunc = (s, w) => (s.length > w ? s.slice(0, w - 1) + '…' : s.padEnd(w));
+  const headCols = colWidths.map((w, c) => `T${c}`.padEnd(w)).join(' | ');
+  const sepCols = colWidths.map((w) => '-'.repeat(w)).join('-+-');
+  const lines = [`${'Signal'.padEnd(nameW)} | ${headCols}`, `${'-'.repeat(nameW)}-+-${sepCols}`];
+  for (const row of matrix) {
+    const cols = row.vals.map((v, c) => trunc(v, colWidths[c])).join(' | ');
+    lines.push(`${row.name.padEnd(nameW)} | ${cols}`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Validate a WaveDrom JSON5 string (syntax + semantic checks + truth table / CSR bit map).
  */
 export function validateDiagram(source) {
   const errors = [];
@@ -50,6 +128,7 @@ export function validateDiagram(source) {
       mode: null,
       errors: [{ message: err.message, line: err.line ?? null, column: err.column ?? null }],
       warnings,
+      table: null,
     };
   }
 
@@ -59,6 +138,7 @@ export function validateDiagram(source) {
       mode: null,
       errors: [{ message: 'Root document must be a JSON object.' }],
       warnings,
+      table: null,
     };
   }
 
@@ -66,14 +146,17 @@ export function validateDiagram(source) {
   const hasReg = Array.isArray(doc.reg);
   if (!hasSignal && !hasReg) {
     errors.push({ message: 'Document must contain either a "signal" array (WaveJSON) or a "reg" array (BitField CSR).' });
-    return { valid: false, mode: null, errors, warnings };
+    return { valid: false, mode: null, errors, warnings, table: null };
   }
 
   const mode = hasReg && !hasSignal ? 'csr' : 'wave';
+  let renderedMeta = null;
 
   if (mode === 'wave') {
     const sigs = flattenSignalObjects(doc.signal);
     const definedNodes = new Set();
+    const waveLengths = [];
+    let maxCycles = 0;
 
     for (const s of sigs) {
       if (typeof s.node === 'string') {
@@ -82,6 +165,12 @@ export function validateDiagram(source) {
         }
       }
       if (typeof s.wave === 'string') {
+        const period = typeof s.period === 'number' && s.period > 0 ? s.period : 1;
+        const phase = typeof s.phase === 'number' ? s.phase : 0;
+        const span = Math.ceil(s.wave.length * period - phase);
+        if (span > maxCycles) maxCycles = span;
+        if (s.wave.length > 0) waveLengths.push({ name: s.name || '(unnamed)', span });
+
         let busCount = 0;
         for (const ch of s.wave) {
           if (DATA_TOKENS.has(ch)) busCount++;
@@ -99,6 +188,34 @@ export function validateDiagram(source) {
       }
     }
 
+    // Warn on uneven signal cycle lengths
+    const distinctSpans = new Set(waveLengths.map((w) => w.span));
+    if (distinctSpans.size > 1) {
+      const shorter = waveLengths.filter((w) => w.span < maxCycles).map((w) => `${w.name}(${w.span})`);
+      if (shorter.length > 0) {
+        warnings.push(`Uneven signal lengths (max ${maxCycles} cycles): shorter signals ${shorter.slice(0, 4).join(', ')}.`);
+      }
+    }
+
+    // Warn on out-of-bounds studio phases / seams / markers
+    if (Array.isArray(doc.studio?.phases)) {
+      for (const p of doc.studio.phases) {
+        if (typeof p.start === 'number' && typeof p.end === 'number' && p.end <= p.start) {
+          warnings.push(`Phase "${p.label || ''}" has end (${p.end}) <= start (${p.start}).`);
+        }
+        if (typeof p.end === 'number' && maxCycles > 0 && p.end > maxCycles) {
+          warnings.push(`Phase "${p.label || ''}" ends at cycle ${p.end}, exceeding diagram length (${maxCycles}).`);
+        }
+      }
+    }
+    if (Array.isArray(doc.studio?.seams)) {
+      for (const sm of doc.studio.seams) {
+        if (typeof sm.cycle === 'number' && maxCycles > 0 && (sm.cycle < 0 || sm.cycle > maxCycles)) {
+          warnings.push(`Seam "${sm.label || ''}" at cycle ${sm.cycle} is outside [0, ${maxCycles}].`);
+        }
+      }
+    }
+
     if (Array.isArray(doc.edge)) {
       for (const raw of doc.edge) {
         const m = String(raw || '').trim().match(/^(\S)([~<>|-]+|\+)(\S)/);
@@ -110,6 +227,8 @@ export function validateDiagram(source) {
         if (!definedNodes.has(m[3])) warnings.push(`Edge "${raw}" references undefined end node "${m[3]}".`);
       }
     }
+
+    renderedMeta = renderWaveSVG(doc).meta;
   } else {
     let sumBits = 0;
     for (const f of doc.reg) {
@@ -121,7 +240,8 @@ export function validateDiagram(source) {
     }
   }
 
-  return { valid: errors.length === 0, mode, errors, warnings, doc };
+  const table = formatInspectTable(doc, mode, renderedMeta);
+  return { valid: errors.length === 0, mode, errors, warnings, table, doc };
 }
 
 /**
@@ -153,6 +273,7 @@ export function renderDiagramFromJSON5(source, options = {}) {
     totalBits: res.totalBits ?? null,
     fieldCount: res.fieldCount ?? null,
     warnings: check.warnings,
+    table: check.table,
     shareUrl: buildShareUrl(source),
   };
 }

@@ -37,11 +37,17 @@ WaveDeck ships with a zero-dependency Node.js CLI, a standard `stdio` MCP server
 ### 1. CLI (Node 20+)
 
 ```bash
+# Query the schema on demand (all, wavejson, csr, or studio extensions)
+node bin/wavedeck.mjs schema studio
+
 # List or print built-in templates
 node bin/wavedeck.mjs templates
 node bin/wavedeck.mjs templates axi4-b2b-read > axi4.json5
 
-# Validate syntax, bus data counts, edges, and CSR bit widths
+# Inspect cycle-by-cycle truth table (WaveJSON) or bit-range map (CSR) + warnings
+node bin/wavedeck.mjs inspect axi4.json5
+
+# Validate syntax, bus data counts, edges, and CSR bit widths (JSON output)
 node bin/wavedeck.mjs validate axi4.json5
 
 # Render WaveJSON or CSR BitField JSON5 to a standalone SVG
@@ -70,8 +76,9 @@ Add `mcp/server.mjs` to your MCP client configuration (Antigravity, Claude Code,
 ```
 
 Exposed MCP tools:
+- `get_schema` — query the live schema for `wavejson`, `csr`, `studio` extensions, or `all`
+- `validate_diagram` — validate JSON5 syntax, report warnings, and return a cycle truth table or CSR bit map
 - `render_diagram` — render JSON5 to a standalone `.svg` file and return a live `share_url`
-- `validate_diagram` — validate JSON5 syntax and check for bus/edge/CSR warnings
 - `list_templates` / `get_template` — list or fetch any of the 13 built-in templates
 - `to_strict_wavedrom` — strip optional `studio` fields to strict WaveDrom JSON
 
@@ -140,7 +147,8 @@ Everything under `studio` (plus `dir`, `fills`, `markers`, and `accent` on indiv
 │   ├── parser/
 │   │   ├── json5.js           # JSON5 parser and strict WaveDrom serializer
 │   │   ├── patcher.js         # In-place JSON5 string patcher and SVG export cleanup
-│   │   └── validate.js        # Shared validator, renderer & share-URL builder
+│   │   ├── schema.js          # Self-describing WaveJSON, CSR & studio schema registry
+│   │   └── validate.js        # Shared validator, cycle truth table, renderer & share-URL builder
 │   ├── engine/
 │   │   ├── themes.js          # Light, Dark, and Classic palettes
 │   │   ├── waveEngine.js      # WaveJSON to SVG renderer

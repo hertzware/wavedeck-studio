@@ -11,6 +11,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { toStrictWaveDromJSON } from '../src/parser/json5.js';
 import { validateDiagram, renderDiagramFromJSON5 } from '../src/parser/validate.js';
+import { getSchema } from '../src/parser/schema.js';
 import { TEMPLATES } from '../src/data/templates.js';
 
 const SERVER_INFO = {
@@ -53,13 +54,28 @@ const TOOLS = [
   {
     name: 'validate_diagram',
     description:
-      'Validate WaveDrom JSON5 syntax and check for common issues (bus data length mismatches, undefined edge nodes, CSR bit-width mismatches).',
+      'Validate WaveDrom JSON5 syntax, check for timing/CSR warnings, and return a cycle-by-cycle truth table (WaveJSON) or bit-range map (CSR) so you can verify alignment without reading SVG XML.',
     inputSchema: {
       type: 'object',
       properties: {
         json5: { type: 'string', description: 'WaveDrom JSON5 source to validate.' },
       },
       required: ['json5'],
+    },
+  },
+  {
+    name: 'get_schema',
+    description:
+      'Query the authoritative WaveDeck schema for WaveJSON, BitField CSR (`reg`), or optional `studio` extensions (phases, seams, cards, dir, fills, markers, named colors).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: {
+          type: 'string',
+          enum: ['all', 'wavejson', 'csr', 'studio'],
+          description: 'Schema section to retrieve (default: all).',
+        },
+      },
     },
   },
   {
@@ -129,6 +145,15 @@ function handleToolCall(name, args = {}) {
     return { content: [{ type: 'text', text: tpl.source }] };
   }
 
+  if (name === 'get_schema') {
+    try {
+      const schema = getSchema(args.topic || 'all');
+      return { content: [{ type: 'text', text: JSON.stringify(schema, null, 2) }] };
+    } catch (err) {
+      return { isError: true, content: [{ type: 'text', text: err.message }] };
+    }
+  }
+
   if (name === 'validate_diagram') {
     const res = validateDiagram(args.json5);
     return {
@@ -136,7 +161,11 @@ function handleToolCall(name, args = {}) {
       content: [
         {
           type: 'text',
-          text: JSON.stringify({ valid: res.valid, mode: res.mode, errors: res.errors, warnings: res.warnings }, null, 2),
+          text: JSON.stringify(
+            { valid: res.valid, mode: res.mode, errors: res.errors, warnings: res.warnings, table: res.table },
+            null,
+            2
+          ),
         },
       ],
     };

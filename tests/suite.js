@@ -6,6 +6,7 @@
 import { parseJSON5, JSON5SyntaxError, toStrictWaveDromJSON } from '../src/parser/json5.js';
 import { patchJSON5String, stripEditorMetadata } from '../src/parser/patcher.js';
 import { validateDiagram, renderDiagramFromJSON5, buildShareUrl } from '../src/parser/validate.js';
+import { getSchema } from '../src/parser/schema.js';
 import { renderWaveSVG, wrapText, layoutInfoCards } from '../src/engine/waveEngine.js';
 import { renderBitFieldSVG } from '../src/engine/csrEngine.js';
 import { TEMPLATES } from '../src/data/templates.js';
@@ -645,6 +646,39 @@ export function runCompatibilityTests() {
         validateSvgXml(res.svg);
         assert(res.mode === 'csr' && res.totalBits === 32, 'Expected 32-bit CSR mode');
         assert(!res.svg.includes('DMA_CTRL'), 'Strict render should strip studio.title');
+      },
+    },
+    {
+      category: 'CLI & MCP Engine',
+      name: 'validateDiagram returns cycle truth table (WaveJSON) and MSB-first bit map (CSR)',
+      fn: () => {
+        const axiSrc = TEMPLATES.find((t) => t.id === 'axi4-b2b-read').source;
+        const w = validateDiagram(axiSrc);
+        assert(w.valid && w.table && w.table.includes('ARADDR[31:0]') && w.table.includes('0x1000'), 'WaveJSON truth table missing expected cells');
+        const c = validateDiagram(TEMPLATES.find((t) => t.id === 'csr-ctrl-32').source);
+        assert(c.valid && c.table && c.table.includes('[11:8]') && c.table.includes('BURST_LEN'), 'CSR bit map missing expected rows');
+      },
+    },
+    {
+      category: 'CLI & MCP Engine',
+      name: 'validateDiagram warns on uneven signal lengths and out-of-bounds phases/seams',
+      fn: () => {
+        const res = validateDiagram(`{
+          studio: { phases: [{ start: 1, end: 9, label: 'OOB' }], seams: [{ cycle: 12, label: 'OOB' }] },
+          signal: [{ name: 'A', wave: '0101' }, { name: 'B', wave: '01' }],
+        }`);
+        assert(res.valid && res.warnings.length >= 3, `Expected >=3 lint warnings, got ${res.warnings.length}`);
+      },
+    },
+    {
+      category: 'CLI & MCP Engine',
+      name: 'getSchema returns self-describing WaveJSON, CSR & studio schemas and rejects invalid topics',
+      fn: () => {
+        const all = getSchema('all');
+        assert(all.wavejson && all.csr && all.studio && Array.isArray(all.studio.namedColors), 'Missing schema sections');
+        const st = getSchema('studio');
+        assert(st.studio && !st.wavejson, 'Topic filter failed');
+        assertThrows(() => getSchema('unknown_topic'), 'Unknown schema topic');
       },
     },
   ];
