@@ -610,7 +610,7 @@ function loadInitialSource() {
   } catch {
     // ignore
   }
-  return TEMPLATES[0].source;
+  return (TEMPLATES.find((t) => t.id === 'axi4-b2b-read') || TEMPLATES[0]).source;
 }
 
 codeInput.value = loadInitialSource();

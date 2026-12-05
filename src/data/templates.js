@@ -7,6 +7,25 @@
 
 export const TEMPLATES = [
   // =========================================================================
+  // START BLANK
+  // =========================================================================
+  {
+    id: 'blank-waveform',
+    name: 'Start Blank',
+    subtitle: 'Minimal starter waveform (CLK + SIG) to build from scratch',
+    badge: 'Blank',
+    category: 'Starter',
+    isBlank: true,
+    source: `{
+  head: { tick: 'T0' },
+  signal: [
+    { name: 'CLK', wave: 'P.......' },
+    { name: 'SIG', wave: '01..0...' },
+  ],
+}`,
+  },
+
+  // =========================================================================
   // PROTOCOLS
   // =========================================================================
   {

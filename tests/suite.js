@@ -38,6 +38,8 @@ function validateSvgXml(svg) {
   }
 }
 
+const getAxi4Template = () => TEMPLATES.find((t) => t.id === 'axi4-b2b-read');
+
 export function runCompatibilityTests() {
   const tests = [
     // =========================================================================
@@ -136,7 +138,7 @@ export function runCompatibilityTests() {
       category: 'JSON5 Parser',
       name: 'Patcher: stripEditorMetadata removes interactive attributes & hit-target rects cleanly',
       fn: () => {
-        const doc = parseJSON5(TEMPLATES[0].source);
+        const doc = parseJSON5(getAxi4Template().source);
         const rawSvg = renderWaveSVG(doc).svg;
         assert(rawSvg.includes('wd-editable') && rawSvg.includes('data-edit-hit="1"'), 'Expected editor attrs');
         const clean = stripEditorMetadata(rawSvg);
@@ -455,7 +457,7 @@ export function runCompatibilityTests() {
       category: 'Layout & Studio',
       name: 'Studio phase span brackets, 0-gap seams, markers & info cards render cleanly',
       fn: () => {
-        const doc = parseJSON5(TEMPLATES[0].source);
+        const doc = parseJSON5(getAxi4Template().source);
         const res = renderWaveSVG(doc);
         validateSvgXml(res.svg);
         assert(res.svg.includes('AXI4 Back-to-Back Read Transactions'), 'Missing title');
@@ -467,7 +469,7 @@ export function runCompatibilityTests() {
       category: 'Layout & Studio',
       name: '4 info cards render with per-card clipPath and valid SVG XML',
       fn: () => {
-        const doc = parseJSON5(TEMPLATES[0].source);
+        const doc = parseJSON5(getAxi4Template().source);
         doc.studio.cards.push({
           title: '4. Extra Verification Note',
           color: 'amber',
@@ -482,7 +484,7 @@ export function runCompatibilityTests() {
       category: 'Layout & Studio',
       name: 'View options (showGrid=false, tcqSlope=false, showClockArrows=false) render cleanly',
       fn: () => {
-        const doc = parseJSON5(TEMPLATES[0].source);
+        const doc = parseJSON5(getAxi4Template().source);
         const res = renderWaveSVG(doc, { showGrid: false, tcqSlope: false, showClockArrows: false });
         validateSvgXml(res.svg);
       },
@@ -510,12 +512,22 @@ export function runCompatibilityTests() {
       category: 'Strict Interop & Themes',
       name: 'All 3 themes (Studio Light, Studio Dark, Classic WaveDrom) render WaveJSON & CSR',
       fn: () => {
-        const waveDoc = parseJSON5(TEMPLATES[0].source);
+        const waveDoc = parseJSON5(getAxi4Template().source);
         const csrDoc = parseJSON5(TEMPLATES.find((t) => t.id === 'csr-ctrl-32').source);
         for (const theme of ['studio-light', 'studio-dark', 'classic']) {
           validateSvgXml(renderWaveSVG(waveDoc, { theme }).svg);
           validateSvgXml(renderBitFieldSVG(csrDoc, { theme }).svg);
         }
+      },
+    },
+    {
+      category: 'Strict Interop & Themes',
+      name: 'Start Blank template is the very first tile and renders cleanly',
+      fn: () => {
+        assert(TEMPLATES[0].id === 'blank-waveform' && TEMPLATES[0].isBlank === true, 'Start Blank must be first tile');
+        const res = renderWaveSVG(parseJSON5(TEMPLATES[0].source));
+        validateSvgXml(res.svg);
+        assert(res.signalCount === 2, `Expected 2 starter signals, got ${res.signalCount}`);
       },
     },
     {

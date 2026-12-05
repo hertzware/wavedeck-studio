@@ -60,11 +60,19 @@ export function createGalleryController({
     for (const tpl of list) {
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `carousel-card${tpl.id === state.activeTemplateId ? ' active' : ''}`;
+      card.className = `carousel-card${tpl.isBlank ? ' carousel-card-blank' : ''}${tpl.id === state.activeTemplateId ? ' active' : ''}`;
 
       const preview = document.createElement('div');
-      preview.className = 'carousel-preview';
-      preview.innerHTML = getTemplateThumbSVG(tpl);
+      preview.className = `carousel-preview${tpl.isBlank ? ' carousel-preview-blank' : ''}`;
+      if (tpl.isBlank) {
+        preview.innerHTML =
+          '<div class="blank-tile-graphic">' +
+            '<div class="blank-plus">+</div>' +
+            '<div class="blank-hint">Empty WaveJSON Canvas</div>' +
+          '</div>';
+      } else {
+        preview.innerHTML = getTemplateThumbSVG(tpl);
+      }
 
       const meta = document.createElement('div');
       meta.className = 'carousel-meta';
