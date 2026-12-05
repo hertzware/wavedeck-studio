@@ -178,9 +178,12 @@ function flattenSignals(signals, depth = 0, groupIndex = { count: 0 }) {
  * `data` consumption, `period`, and `phase`.
  */
 function tokenizeWave(sig) {
-  const wave = typeof sig.wave === 'string' ? sig.wave : '';
-  const period = typeof sig.period === 'number' && sig.period > 0 ? sig.period : 1;
-  const phase = typeof sig.phase === 'number' ? sig.phase : 0;
+  const rawWave = typeof sig.wave === 'string' ? sig.wave : '';
+  const wave = rawWave.length > 512 ? rawWave.slice(0, 512) : rawWave;
+  const rawPeriod = typeof sig.period === 'number' && Number.isFinite(sig.period) && sig.period > 0 ? sig.period : 1;
+  const period = Math.max(0.125, Math.min(16, rawPeriod));
+  const rawPhase = typeof sig.phase === 'number' && Number.isFinite(sig.phase) ? sig.phase : 0;
+  const phase = Math.max(-64, Math.min(64, rawPhase));
 
   let dataList = [];
   if (Array.isArray(sig.data)) {
@@ -261,7 +264,8 @@ export function renderWaveSVG(doc, options = {}) {
   const foot = doc?.foot && typeof doc.foot === 'object' ? doc.foot : {};
   const config = doc?.config && typeof doc.config === 'object' ? doc.config : {};
 
-  const hscale = typeof config.hscale === 'number' && config.hscale > 0 ? config.hscale : 1;
+  const rawHscale = typeof config.hscale === 'number' && Number.isFinite(config.hscale) && config.hscale > 0 ? config.hscale : 1;
+  const hscale = Math.max(0.25, Math.min(4, rawHscale));
   const CW = Math.round(64 * hscale * (options.scaleMultiplier || 1));
   const TCQ = useTcq ? 2.5 : 0;
   const ROW_H = 22;
@@ -269,20 +273,23 @@ export function renderWaveSVG(doc, options = {}) {
   const BANNER_H = 28;
   const SPACER_H = 18;
 
-  const rows = flattenSignals(doc?.signal || []);
+  const rows = flattenSignals(doc?.signal || []).slice(0, 200);
   const tokenized = rows.map((r) => (r.kind === 'signal' ? tokenizeWave(r.sig) : null));
 
   let maxCycles = 0;
   for (const t of tokenized) {
     if (t && t.totalCycles > maxCycles) maxCycles = t.totalCycles;
   }
-  // Account for phases or seams extending cycles
+  // Account for phases or seams extending cycles (clamped to prevent client-side DoS)
   if (Array.isArray(studio.phases)) {
     for (const p of studio.phases) {
-      if (typeof p.end === 'number' && p.end > maxCycles) maxCycles = Math.ceil(p.end);
+      if (typeof p.end === 'number' && Number.isFinite(p.end) && p.end > maxCycles) {
+        maxCycles = Math.ceil(p.end);
+      }
     }
   }
   if (maxCycles === 0) maxCycles = 8;
+  maxCycles = Math.min(256, Math.max(1, maxCycles));
 
   // Compute left label width dynamically from longest signal name + optional direction badges
   const hasAnyDir = rows.some((r) => r.kind === 'signal' && r.sig.dir);

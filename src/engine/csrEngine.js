@@ -55,9 +55,9 @@ export function renderBitFieldSVG(doc, options = {}) {
   // Compute bit ranges (WaveDrom reg array is LSB-first)
   let totalBitsFromFields = 0;
   const fields = [];
-  for (const raw of reg) {
+  for (const raw of reg.slice(0, 256)) {
     if (!raw || typeof raw !== 'object') continue;
-    const width = Math.max(1, Math.floor(Number(raw.bits) || 1));
+    const width = Math.min(1024, Math.max(1, Math.floor(Number(raw.bits) || 1)));
     const lsb = totalBitsFromFields;
     const msb = lsb + width - 1;
     fields.push({
@@ -72,8 +72,10 @@ export function renderBitFieldSVG(doc, options = {}) {
     totalBitsFromFields += width;
   }
 
-  const totalBits = Math.max(1, typeof cfg.bits === 'number' && cfg.bits > 0 ? cfg.bits : totalBitsFromFields || 32);
-  const lanes = Math.max(1, typeof cfg.lanes === 'number' && cfg.lanes > 0 ? Math.floor(cfg.lanes) : totalBits > 32 ? 2 : 1);
+  const rawTotalBits = typeof cfg.bits === 'number' && Number.isFinite(cfg.bits) && cfg.bits > 0 ? Math.floor(cfg.bits) : totalBitsFromFields || 32;
+  const totalBits = Math.min(1024, Math.max(1, rawTotalBits));
+  const rawLanes = typeof cfg.lanes === 'number' && Number.isFinite(cfg.lanes) && cfg.lanes > 0 ? Math.floor(cfg.lanes) : totalBits > 32 ? 2 : 1;
+  const lanes = Math.min(32, Math.max(1, rawLanes));
   const bitsPerLane = Math.ceil(totalBits / lanes);
   const hflip = Boolean(cfg.hflip);
   const vflip = Boolean(cfg.vflip);
@@ -81,7 +83,10 @@ export function renderBitFieldSVG(doc, options = {}) {
   const compact = Boolean(cfg.compact);
 
   const PAD_X = 32;
-  const laneW = typeof cfg.hspace === 'number' && cfg.hspace >= 300 ? cfg.hspace : Math.max(760, Math.min(1120, bitsPerLane * 34));
+  const laneW =
+    typeof cfg.hspace === 'number' && Number.isFinite(cfg.hspace) && cfg.hspace >= 300
+      ? Math.min(4096, Math.round(cfg.hspace))
+      : Math.max(760, Math.min(1120, bitsPerLane * 34));
   const W = laneW + PAD_X * 2;
   const bitW = laneW / bitsPerLane;
 

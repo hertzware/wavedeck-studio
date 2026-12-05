@@ -153,6 +153,26 @@ export function runCompatibilityTests() {
         assert(decodeShareHash('#other=123') === null, 'Expected null on non-wd hash');
       },
     },
+    {
+      category: 'JSON5 Parser',
+      name: 'Security: extreme numeric parameters (cycles, hscale, period, bits, lanes) clamp safely',
+      fn: () => {
+        const wRes = renderWaveSVG({
+          config: { hscale: 999999 },
+          studio: { phases: [{ start: 0, end: 9999999, label: 'Huge' }] },
+          signal: [{ name: 'A', wave: '01', period: 999999 }],
+        });
+        validateSvgXml(wRes.svg);
+        assert(wRes.cycles <= 256, `Expected cycles <= 256, got ${wRes.cycles}`);
+
+        const cRes = renderBitFieldSVG({
+          reg: [{ bits: 1, name: 'A', type: 3 }],
+          config: { bits: 9999999, lanes: 9999, hspace: 999999 },
+        });
+        validateSvgXml(cRes.svg);
+        assert(cRes.totalBits <= 1024 && cRes.width <= 4200, `CSR bounds not clamped: ${cRes.totalBits}, ${cRes.width}`);
+      },
+    },
 
     // =========================================================================
     // 2. WAVEJSON SPEC & TOKENS
